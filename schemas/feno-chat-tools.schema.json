@@ -1,0 +1,319 @@
+{
+  "$defs": {
+    "AckInputArgs": {
+      "properties": {
+        "channel_id": {
+          "type": "string"
+        },
+        "message_id": {
+          "type": "string"
+        },
+        "reaction": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "channel_id",
+        "message_id",
+        "reaction"
+      ],
+      "type": "object"
+    },
+    "AckResult": {
+      "properties": {
+        "ok": {
+          "default": true,
+          "type": "boolean"
+        }
+      },
+      "type": "object"
+    },
+    "FinishRunArgs": {
+      "properties": {
+        "agent_id": {
+          "type": "string"
+        },
+        "channel_id": {
+          "type": "string"
+        },
+        "run_id": {
+          "type": "string"
+        },
+        "short_code": {
+          "type": "string"
+        },
+        "state": {
+          "type": "string"
+        },
+        "status_msg_id": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "summary_markdown": {
+          "type": "string"
+        },
+        "thread_id": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "channel_id",
+        "run_id",
+        "short_code",
+        "agent_id",
+        "state",
+        "summary_markdown"
+      ],
+      "type": "object"
+    },
+    "FinishRunResult": {
+      "description": "The host also accepts finish responses that omit the message ID.",
+      "properties": {
+        "message_id": {
+          "default": null,
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "type": "object"
+    },
+    "MessageIdResult": {
+      "properties": {
+        "message_id": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "message_id"
+      ],
+      "type": "object"
+    },
+    "PromptApprovalArgs": {
+      "properties": {
+        "agent_id": {
+          "type": "string"
+        },
+        "approval_id": {
+          "type": "string"
+        },
+        "channel_id": {
+          "type": "string"
+        },
+        "diff_preview": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "mention_actor_ids": {
+          "default": [],
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "risk_summary": {
+          "type": "string"
+        },
+        "run_id": {
+          "type": "string"
+        },
+        "short_code": {
+          "type": "string"
+        },
+        "thread_id": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "tool_args_preview": {
+          "type": "string"
+        },
+        "tool_name": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "channel_id",
+        "run_id",
+        "short_code",
+        "approval_id",
+        "agent_id",
+        "tool_name",
+        "tool_args_preview",
+        "risk_summary"
+      ],
+      "type": "object"
+    },
+    "RunMode": {
+      "enum": [
+        "mutating",
+        "readonly"
+      ],
+      "type": "string"
+    },
+    "UpsertStatusArgs": {
+      "properties": {
+        "active_tool": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "agent_id": {
+          "type": "string"
+        },
+        "cache_hit_pct": {
+          "format": "uint8",
+          "maximum": 255,
+          "minimum": 0,
+          "type": "integer"
+        },
+        "channel_id": {
+          "type": "string"
+        },
+        "goal": {
+          "type": "string"
+        },
+        "mode": {
+          "$ref": "#/$defs/RunMode"
+        },
+        "run_id": {
+          "type": "string"
+        },
+        "short_code": {
+          "type": "string"
+        },
+        "show_cancel_button": {
+          "type": "boolean"
+        },
+        "state": {
+          "type": "string"
+        },
+        "status_msg_id": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "step_budget": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "step_current": {
+          "format": "int64",
+          "type": "integer"
+        },
+        "thread_id": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "channel_id",
+        "run_id",
+        "short_code",
+        "agent_id",
+        "mode",
+        "state",
+        "goal",
+        "step_current",
+        "step_budget",
+        "cache_hit_pct",
+        "show_cancel_button"
+      ],
+      "type": "object"
+    },
+    "UpsertStatusResult": {
+      "properties": {
+        "status_msg_id": {
+          "type": "string"
+        },
+        "thread_id": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "thread_id",
+        "status_msg_id"
+      ],
+      "type": "object"
+    }
+  },
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Reserved feno_chat.* tool arguments; success DTOs are included in $defs.",
+  "oneOf": [
+    {
+      "properties": {
+        "arguments": {
+          "$ref": "#/$defs/UpsertStatusArgs"
+        },
+        "name": {
+          "const": "feno_chat.upsert_status"
+        }
+      },
+      "required": [
+        "name",
+        "arguments"
+      ],
+      "type": "object"
+    },
+    {
+      "properties": {
+        "arguments": {
+          "$ref": "#/$defs/PromptApprovalArgs"
+        },
+        "name": {
+          "const": "feno_chat.prompt_approval"
+        }
+      },
+      "required": [
+        "name",
+        "arguments"
+      ],
+      "type": "object"
+    },
+    {
+      "properties": {
+        "arguments": {
+          "$ref": "#/$defs/FinishRunArgs"
+        },
+        "name": {
+          "const": "feno_chat.finish_run"
+        }
+      },
+      "required": [
+        "name",
+        "arguments"
+      ],
+      "type": "object"
+    },
+    {
+      "properties": {
+        "arguments": {
+          "$ref": "#/$defs/AckInputArgs"
+        },
+        "name": {
+          "const": "feno_chat.ack_input"
+        }
+      },
+      "required": [
+        "name",
+        "arguments"
+      ],
+      "type": "object"
+    }
+  ],
+  "title": "FenoCroft ChatOps tools/call params"
+}

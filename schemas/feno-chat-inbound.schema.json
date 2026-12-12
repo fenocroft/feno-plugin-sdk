@@ -1,0 +1,151 @@
+{
+  "$defs": {
+    "InboundChatAction": {
+      "oneOf": [
+        {
+          "properties": {
+            "agent_id": {
+              "default": null,
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "kind": {
+              "const": "trigger",
+              "type": "string"
+            },
+            "mode": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/RunMode"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null
+            },
+            "prompt": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "prompt"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "kind": {
+              "const": "thread_message",
+              "type": "string"
+            },
+            "text": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "text"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "approval_id": {
+              "type": "string"
+            },
+            "approved": {
+              "type": "boolean"
+            },
+            "kind": {
+              "const": "approval_decision",
+              "type": "string"
+            },
+            "note": {
+              "default": null,
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          "required": [
+            "kind",
+            "approval_id",
+            "approved"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "kind": {
+              "const": "cancel_run",
+              "type": "string"
+            },
+            "run_id": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "run_id"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "RunMode": {
+      "enum": [
+        "mutating",
+        "readonly"
+      ],
+      "type": "string"
+    }
+  },
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "properties": {
+    "action": {
+      "$ref": "#/$defs/InboundChatAction"
+    },
+    "actor_id": {
+      "type": "string"
+    },
+    "channel_id": {
+      "type": "string"
+    },
+    "platform": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "reply_to_msg_id": {
+      "default": null,
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "source_msg_id": {
+      "type": "string"
+    },
+    "thread_id": {
+      "default": null,
+      "type": [
+        "string",
+        "null"
+      ]
+    }
+  },
+  "required": [
+    "actor_id",
+    "channel_id",
+    "source_msg_id",
+    "action"
+  ],
+  "title": "InboundChatParams",
+  "type": "object"
+}

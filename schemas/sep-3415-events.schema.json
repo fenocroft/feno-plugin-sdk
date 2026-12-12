@@ -1,0 +1,394 @@
+{
+  "$defs": {
+    "EventDescriptor": {
+      "properties": {
+        "delivery": {
+          "default": [],
+          "items": {
+            "$ref": "#/$defs/McpEventDeliveryMode"
+          },
+          "type": "array"
+        },
+        "description": {
+          "default": "",
+          "type": "string"
+        },
+        "inputSchema": {
+          "default": {
+            "type": "object"
+          }
+        },
+        "name": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "name"
+      ],
+      "type": "object"
+    },
+    "EventOccurrence": {
+      "properties": {
+        "cursor": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "data": {
+          "default": null
+        },
+        "eventId": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "timestamp": {
+          "default": "",
+          "type": "string"
+        }
+      },
+      "required": [
+        "eventId",
+        "name"
+      ],
+      "type": "object"
+    },
+    "EventsActiveNotificationParams": {
+      "properties": {
+        "cursor": {
+          "type": "string"
+        },
+        "name": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "subscriptionId": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "cursor"
+      ],
+      "type": "object"
+    },
+    "EventsListParams": {
+      "properties": {
+        "_meta": {
+          "default": {
+            "capabilities": {
+              "extensions": {
+                "io.modelcontextprotocol/events": {}
+              }
+            }
+          }
+        },
+        "cursor": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "type": "object"
+    },
+    "EventsListResult": {
+      "properties": {
+        "events": {
+          "default": [],
+          "items": {
+            "$ref": "#/$defs/EventDescriptor"
+          },
+          "type": "array"
+        },
+        "nextCursor": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "type": "object"
+    },
+    "EventsOccurrenceNotificationParams": {
+      "properties": {
+        "occurrence": {
+          "$ref": "#/$defs/EventOccurrence"
+        },
+        "subscriptionId": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "truncated": {
+          "default": false,
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "occurrence"
+      ],
+      "type": "object"
+    },
+    "EventsPollPage": {
+      "properties": {
+        "cursor": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "events": {
+          "default": [],
+          "items": {
+            "$ref": "#/$defs/EventOccurrence"
+          },
+          "type": "array"
+        },
+        "hasMore": {
+          "default": false,
+          "type": "boolean"
+        },
+        "nextPollMs": {
+          "format": "uint64",
+          "minimum": 0,
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "truncated": {
+          "default": false,
+          "type": "boolean"
+        }
+      },
+      "type": "object"
+    },
+    "EventsPollParams": {
+      "properties": {
+        "_meta": {
+          "default": {
+            "capabilities": {
+              "extensions": {
+                "io.modelcontextprotocol/events": {}
+              }
+            }
+          }
+        },
+        "arguments": {
+          "default": {}
+        },
+        "cursor": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "limit": {
+          "format": "uint32",
+          "minimum": 0,
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "maxAgeMs": {
+          "format": "int64",
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "name": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "name"
+      ],
+      "type": "object"
+    },
+    "EventsStreamParams": {
+      "properties": {
+        "_meta": {
+          "default": {
+            "capabilities": {
+              "extensions": {
+                "io.modelcontextprotocol/events": {}
+              }
+            }
+          }
+        },
+        "arguments": {
+          "default": {}
+        },
+        "cursor": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "maxAgeMs": {
+          "format": "int64",
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "name": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "name"
+      ],
+      "type": "object"
+    },
+    "McpEventDeliveryMode": {
+      "enum": [
+        "push",
+        "poll",
+        "webhook"
+      ],
+      "type": "string"
+    }
+  },
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Stdio MCP Events frames; list and poll result DTOs are included in $defs.",
+  "oneOf": [
+    {
+      "properties": {
+        "id": {
+          "type": [
+            "integer",
+            "string"
+          ]
+        },
+        "jsonrpc": {
+          "const": "2.0"
+        },
+        "method": {
+          "const": "events/list"
+        },
+        "params": {
+          "$ref": "#/$defs/EventsListParams"
+        }
+      },
+      "required": [
+        "jsonrpc",
+        "method",
+        "params",
+        "id"
+      ],
+      "type": "object"
+    },
+    {
+      "properties": {
+        "id": {
+          "type": [
+            "integer",
+            "string"
+          ]
+        },
+        "jsonrpc": {
+          "const": "2.0"
+        },
+        "method": {
+          "const": "events/poll"
+        },
+        "params": {
+          "$ref": "#/$defs/EventsPollParams"
+        }
+      },
+      "required": [
+        "jsonrpc",
+        "method",
+        "params",
+        "id"
+      ],
+      "type": "object"
+    },
+    {
+      "properties": {
+        "id": {
+          "type": [
+            "integer",
+            "string"
+          ]
+        },
+        "jsonrpc": {
+          "const": "2.0"
+        },
+        "method": {
+          "const": "events/stream"
+        },
+        "params": {
+          "$ref": "#/$defs/EventsStreamParams"
+        }
+      },
+      "required": [
+        "jsonrpc",
+        "method",
+        "params",
+        "id"
+      ],
+      "type": "object"
+    },
+    {
+      "not": {
+        "required": [
+          "id"
+        ]
+      },
+      "properties": {
+        "jsonrpc": {
+          "const": "2.0"
+        },
+        "method": {
+          "const": "notifications/events/active"
+        },
+        "params": {
+          "$ref": "#/$defs/EventsActiveNotificationParams"
+        }
+      },
+      "required": [
+        "jsonrpc",
+        "method",
+        "params"
+      ],
+      "type": "object"
+    },
+    {
+      "not": {
+        "required": [
+          "id"
+        ]
+      },
+      "properties": {
+        "jsonrpc": {
+          "const": "2.0"
+        },
+        "method": {
+          "const": "notifications/events/event"
+        },
+        "params": {
+          "$ref": "#/$defs/EventsOccurrenceNotificationParams"
+        }
+      },
+      "required": [
+        "jsonrpc",
+        "method",
+        "params"
+      ],
+      "type": "object"
+    }
+  ],
+  "title": "FenoCroft SEP-3415 requests and notifications"
+}

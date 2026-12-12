@@ -1,0 +1,7 @@
+[bans]
+deny = [
+    { crate = "rmcp:<3.6.0", reason = "WP-16 requires the MCP 2026-07-28 baseline and its security fixes" },
+    { crate = "openssl", use-instead = "rustls" },
+    { crate = "openssl-sys", use-instead = "rustls" },
+    { crate = "native-tls", use-instead = "rustls" },
+]
