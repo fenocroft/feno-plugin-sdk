@@ -318,11 +318,8 @@ impl Server {
             return Err(invalid_params("limit must be positive"));
         }
         let cursor = params.cursor.as_deref();
-        let page = self
-            .plugins
-            .events
-            .as_ref()
-            .expect("event source")
+        let source = self.plugins.events.as_ref().expect("event source");
+        let page = source
             .poll_events(
                 &params.name,
                 &params.arguments,
@@ -331,7 +328,7 @@ impl Server {
                 limit,
             )
             .await
-            .and_then(|page| page.checked(cursor))
+            .and_then(|page| page.checked(cursor, source.emit_bootstrap_events()))
             .map_err(event_error)?;
         if page.events.len() > limit || page.events.iter().any(|event| event.name != params.name) {
             return Err(event_error(Sep3415Error::upstream(
