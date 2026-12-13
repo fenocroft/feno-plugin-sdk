@@ -128,6 +128,8 @@ Unmarked fields are `String`; `?` means `Option<String>`. Chat wire fields use t
 #[feno_plugin_sdk::async_trait]
 impl feno_plugin_sdk::events::Sep3415EventSource for MyPlugin {
     fn descriptors(&self) -> Vec<EventDescriptor>;
+    // Optional override (defaults to false):
+    fn emit_bootstrap_events(&self) -> bool;
     async fn poll_events(
         &self, event_name: &str, arguments: &serde_json::Value,
         cursor: Option<&str>, max_age_ms: Option<u64>, limit: usize,
@@ -150,7 +152,11 @@ impl feno_plugin_sdk::events::Sep3415EventSource for MyPlugin {
 | `EventsActiveNotificationParams` | `cursor: String`, `subscription_id: Option<String>` (`subscriptionId`), `name: Option<String>` |
 | `EventsOccurrenceNotificationParams` | `occurrence: EventOccurrence`, `truncated: bool`, `subscription_id: Option<String>` (`subscriptionId`) |
 
-Advertise `Poll` and/or `Push` as appropriate. Stdio supports both; `Push` uses adaptive polling unless overridden. On `cursor: None`, obtain the current watermark without replay and return `EventsPollPage::bootstrap(encoded_cursor)` (empty events, `has_more = false`). On later requests decode the cursor before accessing upstream and return deltas with stable event IDs. Use `Sep3415Error::InvalidCursor` (code `-32023`); `Sep3415Error::invalid_params(message)` and `Sep3415Error::upstream(message)` are also available. `anyhow::Error` converts to an upstream error.
+Advertise `Poll` and/or `Push` as appropriate. Stdio supports both; `Push` uses adaptive polling unless overridden. By default, on `cursor: None`, obtain the current watermark without replay and return `EventsPollPage::bootstrap(encoded_cursor)` (empty events, `has_more = false`). The SDK discards any occurrences and clears `has_more` and `truncated` on this default bootstrap path.
+
+Sources that need to deliver current state, such as already-active alerts, can override `emit_bootstrap_events()` to return `true`. This preserves occurrences and pagination metadata on the cursorless page for both `events/poll` and the default poll-backed `events/stream`. Include a nonempty page cursor even when there are no events. If `has_more` is true, the cursor must resume immediately after the returned page; the poll-backed stream emits the page's events before announcing that cursor as active and fetching the next page.
+
+On requests with a cursor, decode it before accessing upstream and return deltas with stable event IDs. A page with `has_more` must provide a cursor different from the request cursor. Use `Sep3415Error::InvalidCursor` (code `-32023`); `Sep3415Error::invalid_params(message)` and `Sep3415Error::upstream(message)` are also available. `anyhow::Error` converts to an upstream error.
 
 ```rust,ignore
 let codec = CursorCodec::new(stable_secret_key)?; // at least 32 bytes; reuse across restarts

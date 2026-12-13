@@ -156,6 +156,7 @@ async fn sdk_chat_duplex_framing_test() -> Result<()> {
 struct MockSource {
     codec: CursorCodec,
     entries: Arc<AtomicUsize>,
+    emit_bootstrap_events: bool,
 }
 
 impl MockSource {
@@ -163,6 +164,7 @@ impl MockSource {
         Ok(Self {
             codec: CursorCodec::new([7; 32])?,
             entries: Arc::new(AtomicUsize::new(0)),
+            emit_bootstrap_events: false,
         })
     }
 
@@ -213,6 +215,10 @@ impl Sep3415EventSource for MockSource {
         vec![Self::descriptor()]
     }
 
+    fn emit_bootstrap_events(&self) -> bool {
+        self.emit_bootstrap_events
+    }
+
     async fn poll_events(
         &self,
         name: &str,
@@ -223,16 +229,18 @@ impl Sep3415EventSource for MockSource {
     ) -> Result<EventsPollPage, Sep3415Error> {
         let codec = self.codec.scoped(json!([name, arguments]).to_string());
         let count = self.entries.load(Ordering::SeqCst) as u64;
-        let Some(cursor) = cursor else {
-            return Ok(EventsPollPage::bootstrap(
-                codec.encode(now_ms(), &count.to_string())?,
-            ));
+        let (timestamp, since) = match cursor {
+            Some(cursor) => {
+                let cursor = codec.decode(cursor)?;
+                let since = cursor
+                    .last_id
+                    .parse::<u64>()
+                    .map_err(|_| Sep3415Error::InvalidCursor)?;
+                (cursor.ts_ms, since)
+            }
+            None if self.emit_bootstrap_events => (now_ms(), 0),
+            None => (now_ms(), count.saturating_sub(limit as u64)),
         };
-        let cursor = codec.decode(cursor)?;
-        let since: u64 = cursor
-            .last_id
-            .parse()
-            .map_err(|_| Sep3415Error::InvalidCursor)?;
         let end = count.min(since + limit as u64);
         let mut events = Vec::new();
         for current in since + 1..=end {
@@ -241,15 +249,15 @@ impl Sep3415EventSource for MockSource {
                 name: name.into(),
                 timestamp: "2026-07-28T00:00:00Z".into(),
                 data: json!({"sequence": current}),
-                cursor: Some(codec.encode(cursor.ts_ms, &current.to_string())?),
+                cursor: Some(codec.encode(timestamp, &current.to_string())?),
             });
         }
         Ok(EventsPollPage {
+            truncated: cursor.is_none() && !events.is_empty(),
             events,
-            cursor: Some(codec.encode(cursor.ts_ms, &end.to_string())?),
+            cursor: Some(codec.encode(timestamp, &end.to_string())?),
             next_poll_ms: Some(1_000),
             has_more: end < count,
-            ..Default::default()
         })
     }
 }
@@ -293,6 +301,8 @@ async fn sdk_sep3415_cursor_contract_test() -> Result<()> {
     let page: EventsPollPage = serde_json::from_value(response["result"].clone())?;
     let cursor = page.cursor.unwrap();
     assert!(page.events.is_empty());
+    assert!(!page.has_more);
+    assert!(!page.truncated);
     let watermark = codec.scoped(r#"["issue.updated",{}]"#).decode(&cursor)?;
     assert!(watermark.ts_ms >= before);
     assert_eq!(watermark.last_id, "100");
@@ -328,6 +338,77 @@ async fn sdk_sep3415_cursor_contract_test() -> Result<()> {
             .await?;
         let response = server.recv().await?.unwrap();
         assert_eq!(response["error"]["code"], JSONRPC_INVALID_CURSOR);
+    }
+    server.shutdown().await
+}
+
+#[tokio::test]
+async fn stdio_poll_delivers_opted_in_bootstrap_events() -> Result<()> {
+    let mut source = MockSource::new()?;
+    source.emit_bootstrap_events = true;
+    source.entries.store(2, Ordering::SeqCst);
+    let mut server = spawn_events(source);
+    server.initialize().await?;
+
+    let mut cursor = Value::Null;
+    for id in 1..=2 {
+        server
+            .send(&request(
+                id,
+                METHOD_EVENTS_POLL,
+                json!({"name": "issue.updated", "limit": 1, "cursor": cursor}),
+            ))
+            .await?;
+        let response = server.recv().await?.unwrap();
+        let page = &response["result"];
+        assert_eq!(page["events"].as_array().unwrap().len(), 1);
+        assert_eq!(page["events"][0]["eventId"], id.to_string());
+        assert!(page["cursor"].is_string());
+        assert_ne!(page["cursor"], cursor);
+        assert_eq!(page["hasMore"], id == 1);
+        assert_eq!(page["truncated"], id == 1);
+        assert_eq!(page["nextPollMs"], 1_000);
+        cursor = page["cursor"].clone();
+    }
+    server.shutdown().await
+}
+
+#[tokio::test(start_paused = true)]
+async fn stdio_stream_delivers_opted_in_bootstrap_pages_in_order() -> Result<()> {
+    let mut source = MockSource::new()?;
+    source.emit_bootstrap_events = true;
+    // One more than the default stream poll limit forces a second page.
+    source.entries.store(51, Ordering::SeqCst);
+    let mut server = spawn_events(source);
+    server.initialize().await?;
+    server
+        .send(&request(
+            1,
+            METHOD_EVENTS_STREAM,
+            json!({"name": "issue.updated"}),
+        ))
+        .await?;
+    let ack = server.recv().await?.unwrap();
+    assert_eq!(ack["id"], 1);
+    assert!(ack["result"]["subscriptionId"].is_string());
+
+    for id in 1..=51 {
+        let event = server.recv().await?.unwrap();
+        assert_eq!(event["method"], NOTIFICATION_EVENTS_EVENT);
+        assert_eq!(
+            event["params"]["subscriptionId"],
+            ack["result"]["subscriptionId"]
+        );
+        assert_eq!(event["params"]["occurrence"]["eventId"], id.to_string());
+        assert_eq!(event["params"]["truncated"], id == 1);
+        if id == 50 || id == 51 {
+            let active = server.recv().await?.unwrap();
+            assert_eq!(active["method"], NOTIFICATION_EVENTS_ACTIVE);
+            assert_eq!(
+                active["params"]["cursor"],
+                event["params"]["occurrence"]["cursor"]
+            );
+        }
     }
     server.shutdown().await
 }

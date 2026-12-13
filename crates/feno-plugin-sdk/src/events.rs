@@ -185,9 +185,28 @@ mod tests {
             has_more: true,
             ..Default::default()
         };
-        assert!(page.clone().checked(Some("now")).is_err());
-        assert_eq!(page.checked(None)?, EventsPollPage::bootstrap("now"));
-        assert!(EventsPollPage::default().checked(None).is_err());
+        for emit_bootstrap_events in [false, true] {
+            assert!(
+                page.clone()
+                    .checked(Some("now"), emit_bootstrap_events)
+                    .is_err()
+            );
+            assert!(
+                EventsPollPage::default()
+                    .checked(None, emit_bootstrap_events)
+                    .is_err()
+            );
+            assert!(
+                EventsPollPage::bootstrap("")
+                    .checked(None, emit_bootstrap_events)
+                    .is_err()
+            );
+        }
+        assert_eq!(
+            page.clone().checked(None, false)?,
+            EventsPollPage::bootstrap("now")
+        );
+        assert_eq!(page.clone().checked(None, true)?, page);
         Ok(())
     }
 }
@@ -398,7 +417,14 @@ impl EventStreamSink {
 pub trait Sep3415EventSource: Send + Sync + 'static {
     fn descriptors(&self) -> Vec<EventDescriptor>;
 
-    /// On bootstrap, return the current watermark and no history.
+    /// Retain current occurrences returned by a cursorless poll, including for
+    /// the default poll-backed stream. By default, bootstrap only sets a watermark.
+    fn emit_bootstrap_events(&self) -> bool {
+        false
+    }
+
+    /// On bootstrap, return a nonempty watermark. Sources that opt in via
+    /// [`Self::emit_bootstrap_events`] may also return current occurrences.
     async fn poll_events(
         &self,
         event_name: &str,
@@ -417,6 +443,7 @@ pub trait Sep3415EventSource: Send + Sync + 'static {
         max_age_ms: Option<u64>,
         sink: EventStreamSink,
     ) -> Result<(), Sep3415Error> {
+        let emit_bootstrap_events = self.emit_bootstrap_events();
         let mut cursor = cursor.map(str::to_owned);
         let mut idle_ms = 1_000_u64;
         let mut first = true;
@@ -430,7 +457,7 @@ pub trait Sep3415EventSource: Send + Sync + 'static {
                     DEFAULT_LIMIT,
                 )
                 .await?
-                .checked(cursor.as_deref())?;
+                .checked(cursor.as_deref(), emit_bootstrap_events)?;
             if first && let Some(previous) = &cursor {
                 sink.active(previous.clone()).await?;
             }
@@ -464,7 +491,11 @@ pub trait Sep3415EventSource: Send + Sync + 'static {
 }
 
 impl EventsPollPage {
-    pub(crate) fn checked(mut self, previous: Option<&str>) -> Result<Self, Sep3415Error> {
+    pub(crate) fn checked(
+        mut self,
+        previous: Option<&str>,
+        emit_bootstrap_events: bool,
+    ) -> Result<Self, Sep3415Error> {
         let next = self.cursor.as_deref();
         if next == Some("") {
             return Err(Sep3415Error::upstream("empty poll watermark"));
@@ -475,9 +506,11 @@ impl EventsPollPage {
                     "bootstrap did not supply a watermark",
                 ));
             }
-            self.events.clear();
-            self.has_more = false;
-            self.truncated = false;
+            if !emit_bootstrap_events {
+                self.events.clear();
+                self.has_more = false;
+                self.truncated = false;
+            }
         } else if self.has_more && (next.is_none() || next == previous) {
             return Err(Sep3415Error::upstream(
                 "paged poll did not advance its cursor",
